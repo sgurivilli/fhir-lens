@@ -1,0 +1,22 @@
+{
+  "appId": "com.sgurivilli.fhirlens",
+  "appName": "FHIR Lens",
+  "webDir": "www",
+  "backgroundColor": "#0b7cff",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0b7cff",
+    "scrollEnabled": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchAutoHide": false,
+      "backgroundColor": "#0b7cff",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "overlaysWebView": true,
+      "style": "DEFAULT"
+    }
+  }
+}

@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b7cff">
+<title>FHIR Lens</title>
+<meta name="description" content="FHIR Lens turns a FHIR R4 Bundle into a clear patient story on your phone: summary, clinical timeline, lab and vital trends, resource inspector and reference validation.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f2f7,#000);--card:light-dark(#fff,#1c1c1e);--card2:light-dark(#e9e9ee,#2c2c2e);--ink:light-dark(#000,#fff);--mute:light-dark(#6e6e73,#98989f);--sep:light-dark(#c6c6c8,#38383a);--mat:light-dark(rgba(249,249,249,.82),rgba(29,29,31,.8));--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--ease:cubic-bezier(.32,.72,0,1);--red:#ff3b30;--green:#34c759}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;touch-action:manipulation}
+button,input,select,textarea{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--brand);outline-offset:2px;border-radius:10px}
+h1,h2,h3,p{margin:0}
+svg{display:block}
+#app{position:fixed;inset:0;overflow:hidden;overflow:clip}
+.scr{position:absolute;inset:0;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(100px + var(--sb));display:none}
+.scr.on{display:block}
+.nb{position:sticky;top:0;z-index:5;height:calc(44px + var(--st));padding:var(--st) 12px 0;display:flex;align-items:center;justify-content:center;transition:background .2s,box-shadow .2s}
+.nb .t{font-weight:600;opacity:0;transition:opacity .2s;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.nb .l,.nb .r{position:absolute;bottom:0;height:44px;display:flex;align-items:center;gap:14px;color:var(--brand);font-size:17px}
+.nb .l{left:16px}.nb .r{right:16px}
+.nb .r button,.nb .l button{color:var(--brand);font-weight:500;min-height:44px}
+.sc>.nb,.nb.solid{background:var(--mat);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 .5px 0 var(--sep)}
+.sc>.nb .t,.nb.solid .t{opacity:1}
+.lt{font-size:34px;font-weight:700;letter-spacing:.01em;padding:2px 16px 10px}
+.sub{color:var(--mute);font-size:15px;padding:0 16px 12px;margin-top:-6px}
+.sh{font-size:22px;font-weight:700;padding:24px 16px 10px;display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.sh button{font-size:15px;font-weight:400;color:var(--brand)}
+.gl{color:var(--mute);font-size:13px;padding:20px 32px 6px;text-transform:none}
+.gf{color:var(--mute);font-size:13px;padding:6px 32px 0}
+.grp{margin:0 16px;background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;min-height:44px;padding:10px 16px;text-align:left;position:relative;background:var(--card)}
+.row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;border-top:.5px solid var(--sep)}
+.row .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;color:#fff;background:var(--brand)}
+.row .ic.lg{width:44px;height:44px;border-radius:11px}
+.row .tx{flex:1;min-width:0}
+.row .tx b{font-weight:500;display:block;overflow:hidden;text-overflow:ellipsis}
+.row .tx small{color:var(--mute);font-size:15px;display:block;overflow:hidden;text-overflow:ellipsis}
+.row .vv{color:var(--mute);text-align:right;flex:none}
+.row.red{color:var(--red);justify-content:center}
+.row.act{color:var(--brand);justify-content:center;font-weight:500}
+.chev{color:var(--sep);flex:none}
+.del{color:var(--mute);width:32px;height:32px;display:grid;place-items:center;flex:none}
+.hs{display:flex;gap:12px;overflow-x:auto;padding:0 16px 4px;scroll-snap-type:x mandatory;scroll-padding:16px;scrollbar-width:none}
+.hs::-webkit-scrollbar{display:none}
+.hs>*{flex:none;scroll-snap-align:start}
+.cardx{background:var(--card);border-radius:16px;padding:14px}
+.press{transition:transform .25s var(--ease)}.press:active{transform:scale(.97)}
+.seg{display:flex;background:var(--card2);border-radius:9px;padding:2px;margin:0 16px 14px}
+.seg button{flex:1;height:32px;border-radius:7px;font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 4px}
+.seg button.on{background:var(--card);box-shadow:0 2px 6px rgba(0,0,0,.12);font-weight:600}
+.sw{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:999px;background:var(--card2);position:relative;transition:background .25s;flex:none;cursor:pointer;margin:0}
+.sw::after{content:"";position:absolute;left:2px;top:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2);transition:transform .25s var(--ease)}
+.sw:checked{background:var(--green)}.sw:checked::after{transform:translateX(20px)}
+.btn{height:44px;border-radius:12px;background:var(--card2);font-weight:600;font-size:15px;padding:0 16px}
+.btn.pri{background:var(--brand);color:#fff}
+.big{display:block;width:calc(100% - 32px);margin:16px 16px 0;height:52px;border-radius:14px;background:var(--brand);color:#fff;font-weight:600;font-size:17px}
+.big.sec{background:var(--card2);color:var(--ink);margin-top:10px}
+.big.danger{background:var(--red)}
+.fld{display:block;width:calc(100% - 32px);margin:0 16px 10px;min-height:48px;border-radius:12px;border:0;background:var(--card);padding:0 14px;font-size:17px;outline:none}
+textarea.fld{padding:12px 14px;resize:none}
+.fld2{border:0;background:none;outline:none;font-size:17px;text-align:right;flex:1;min-width:0}
+.pill{display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:999px;padding:6px 12px;font-size:15px;font-weight:600}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 16px 4px;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chips button{flex:none;background:var(--card);border-radius:999px;padding:8px 14px;font-size:15px;font-weight:500}
+.chips button.on{background:var(--brand);color:#fff}
+.empty{text-align:center;color:var(--mute);padding:44px 30px}
+.empty b{display:block;color:var(--ink);font-size:20px;margin-bottom:4px}
+.foot{color:var(--mute);font-size:13px;text-align:center;padding:24px 16px 8px}
+.srch{position:sticky;top:calc(44px + var(--st));z-index:4;padding:0 16px 10px;background:var(--bg)}
+.srch label{display:flex;align-items:center;gap:6px;background:var(--card2);border-radius:10px;height:38px;padding:0 10px;color:var(--mute)}
+.srch input{flex:1;border:0;background:none;outline:none;font-size:17px;color:var(--ink);height:100%}
+.hero3d{position:relative;margin:0 16px;height:240px;border-radius:22px;overflow:hidden;background:var(--hero,linear-gradient(135deg,var(--brand),var(--brand2)));color:#fff;box-shadow:0 12px 30px color-mix(in srgb,var(--brand) 30%,transparent)}
+.hero3d .ht{position:absolute;left:18px;top:18px;bottom:18px;width:54%;display:flex;flex-direction:column;z-index:2;pointer-events:none}
+.hero3d .ht>*{pointer-events:auto}
+.hero3d small{font-size:13px;font-weight:600;opacity:.85}
+.hero3d h2{font-size:24px;line-height:1.1;font-weight:800;margin-top:4px}
+.hero3d .go{margin-top:auto;align-self:flex-start;background:rgba(255,255,255,.95);color:#000;border-radius:999px;padding:10px 18px;font-size:15px;font-weight:600}
+.hero3d .gl3{position:absolute;right:-10%;top:0;bottom:0;width:70%;touch-action:pan-y}
+.hero3d .gl3 canvas{width:100%!important;height:100%!important;display:block}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:14px 16px 0}
+.stat3>div{background:var(--card);border-radius:14px;padding:12px}
+.stat3 b{font-size:24px;display:block;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat3 span{font-size:13px;color:var(--mute)}
+#tabs{position:absolute;left:0;right:0;bottom:0;z-index:26;padding-bottom:var(--sb);background:var(--mat);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 -.5px 0 var(--sep);display:flex}
+#tabs button{flex:1;height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10px;font-weight:500;color:var(--mute);position:relative}
+#tabs button svg{width:26px;height:26px}
+#tabs button.on{color:var(--brand)}
+#tabs .dot{position:absolute;top:5px;left:calc(50% + 8px);min-width:9px;height:9px;border-radius:5px;background:var(--red);display:none}
+#tabs .dot.on{display:block}
+.fab{position:absolute;left:12px;right:12px;bottom:calc(58px + var(--sb));z-index:25;height:54px;border-radius:16px;background:var(--brand);color:#fff;display:flex;align-items:center;gap:12px;padding:0 16px;font-weight:600;box-shadow:0 10px 30px color-mix(in srgb,var(--brand) 45%,transparent);transform:translateY(calc(100% + 90px));visibility:hidden;transition:transform .45s var(--ease),visibility 0s .45s;max-width:560px;margin:0 auto}
+.fab.on{transform:none;visibility:visible;transition:transform .45s var(--ease)}
+.fab .n{background:rgba(255,255,255,.25);border-radius:8px;min-width:28px;height:28px;display:grid;place-items:center;font-size:15px;padding:0 6px}
+.fab .l{flex:1;text-align:left}
+#k-dim{position:absolute;inset:0;z-index:40;background:rgba(0,0,0,.4);opacity:0;pointer-events:none;transition:opacity .4s var(--ease)}
+#k-dim.on{opacity:1;pointer-events:auto}
+#k-sheet{position:absolute;left:0;right:0;bottom:0;z-index:41;max-height:calc(100% - var(--st) - 12px);background:var(--bg);border-radius:14px 14px 0 0;transform:translateY(105%);transition:transform .5s var(--ease);display:flex;flex-direction:column;max-width:640px;margin:0 auto;box-shadow:0 -10px 40px rgba(0,0,0,.2)}
+#k-sheet.on{transform:none}
+#k-grab{flex:none;height:22px;display:grid;place-items:center;cursor:grab;touch-action:none}
+#k-grab i{width:36px;height:5px;border-radius:3px;background:var(--sep)}
+#k-sb{overflow-y:auto;padding-bottom:calc(16px + var(--sb))}
+.shh{padding:2px 16px 14px;touch-action:none;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.shh h2{font-size:22px;font-weight:700}
+.shh small{color:var(--mute);font-size:15px;display:block}
+.shh .x{width:30px;height:30px;border-radius:50%;background:var(--card2);display:grid;place-items:center;color:var(--mute);flex:none}
+#k-page{position:absolute;inset:0;z-index:20;background:var(--bg);overflow-y:auto;overscroll-behavior-y:contain;transform:translateX(100%);transition:transform .5s var(--ease);padding-bottom:calc(110px + var(--sb));box-shadow:-10px 0 30px rgba(0,0,0,.12)}
+#k-page.on{transform:none}
+#k-page>.nb .l button{display:flex;align-items:center;gap:4px}
+#k-toast{position:absolute;left:50%;top:calc(var(--st) + 8px);z-index:70;transform:translate(-50%,-160%);background:var(--mat);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:0 8px 30px rgba(0,0,0,.18);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:600;transition:transform .45s var(--ease);white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis}
+#k-toast.on{transform:translate(-50%,0)}
+.bump{animation:kbump .35s var(--ease)}
+@keyframes kbump{40%{transform:scale(1.06)}}
+@media(min-width:700px){.wide{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;padding:0 16px}.wide>.grp{margin:0}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+:root{--brand:#0b7cff;--brand2:#00b39f}
+.pcard{margin:0 16px;background:var(--card);border-radius:16px;padding:16px;display:flex;gap:14px;align-items:center}
+.av{width:58px;height:58px;border-radius:16px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;color:#fff;font-size:22px;font-weight:800;flex:none}
+.pcard b{font-size:20px;display:block}.pcard small{color:var(--mute);font-size:15px}
+.tagr{display:flex;flex-wrap:wrap;gap:6px;padding:12px 16px;background:var(--card)}
+.tg{border-radius:999px;padding:4px 10px;font-size:14px;font-weight:600}
+.tg.r{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red)}
+.tg.w{background:color-mix(in srgb,#ff9500 16%,transparent);color:#c76a00}
+.tg.g{background:color-mix(in srgb,var(--green) 16%,transparent);color:#1f8f3a}
+.yr{font-size:13px;font-weight:700;color:var(--mute);padding:18px 32px 6px}
+.dotc{width:10px;height:10px;border-radius:50%;flex:none}
+.tc{background:var(--card);border-radius:16px;padding:14px;text-align:left;display:block;width:100%}
+.tc .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.tc small{color:var(--mute);font-size:13px}
+.tc b{font-size:28px;font-variant-numeric:tabular-nums}
+.tc svg{width:100%;height:56px;margin-top:6px}
+.trend{font-size:13px;font-weight:700}
+.tgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0 16px}
+.big-chart{margin:0 16px;background:var(--card);border-radius:16px;padding:14px}
+.big-chart svg{width:100%;height:200px}
+.tree{font:13px/1.55 ui-monospace,Menlo,monospace;background:var(--card);border-radius:12px;padding:12px;margin:0 16px;overflow:auto}
+.tree details{margin-left:14px}.tree summary{cursor:pointer;margin-left:-14px}
+.tree .k{color:#af52de}.tree .s{color:#28a745}.tree .n{color:#ff9500}.tree .ref{color:var(--brand);text-decoration:underline;cursor:pointer}
+textarea.fld{font:13px/1.4 ui-monospace,Menlo,monospace;height:200px}
+</style>
+</head>
+<body>
+<div id="app">
+<main class="scr" id="patient">
+  <header class="nb"><span class="t">Patient</span><span class="r"><button id="loadBtn">Load</button></span></header>
+  <h1 class="lt">Patient</h1>
+  <div class="hero3d" style="--hero:linear-gradient(140deg,#0b3d91,#0b7cff 55%,#00b39f)">
+    <div class="ht"><small id="hSmall">FHIR R4 viewer</small><h2 id="hTitle">See the story in the data</h2><button class="go" id="hGo">Load sample</button></div>
+    <div class="gl3" id="g3" aria-label="3D DNA helix, drag to spin"></div>
+  </div>
+  <div id="pBody"></div>
+</main>
+<main class="scr" id="timeline">
+  <header class="nb"><span class="t">Timeline</span></header>
+  <h1 class="lt">Timeline</h1>
+  <div class="chips" id="tlChips"></div>
+  <div id="tlBody"></div>
+</main>
+<main class="scr" id="trends">
+  <header class="nb"><span class="t">Trends</span></header>
+  <h1 class="lt">Trends</h1>
+  <div id="trBody"></div>
+</main>
+<main class="scr" id="bundle">
+  <header class="nb"><span class="t">Bundle</span><span class="r"><button id="mdBtn">Summary</button></span></header>
+  <h1 class="lt">Bundle</h1>
+  <div class="srch"><label><input id="rq" type="search" placeholder="Search any field" aria-label="Search resources"></label></div>
+  <div id="bBody"></div>
+</main>
+<nav id="tabs" aria-label="Tabs">
+  <button data-tab="patient"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4.5"/><path d="M3.5 20.2C4.6 16.3 8 14 12 14s7.4 2.3 8.5 6.2c.2.9-.5 1.8-1.4 1.8H4.9c-.9 0-1.6-.9-1.4-1.8z"/></svg>Patient</button>
+  <button data-tab="timeline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 3v18"/><circle cx="6" cy="6" r="2.4" fill="currentColor"/><circle cx="6" cy="13" r="2.4" fill="currentColor"/><path d="M11 6h9M11 13h7M11 19h8"/></svg>Timeline</button>
+  <button data-tab="trends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-6 4 3 8-9"/><path d="M15 5h5v5"/></svg>Trends</button>
+  <button data-tab="bundle"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2 3 7l9 5 9-5zM3 12l9 5 9-5M3 17l9 5 9-5" stroke="currentColor" stroke-width="2" stroke-linejoin="round" fill-opacity=".9"/></svg>Bundle<span class="dot" id="issDot"></span></button>
+</nav>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>/* iOS kit: shared UI + native bridges + 3D hero helper */
+window.K=(()=>{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const Cap=window.Capacitor,native=!!(Cap&&Cap.isNativePlatform&&Cap.isNativePlatform()),P=native?(Cap.Plugins||{}):{};
+let hapOn=true;
+const hap=s=>{if(!hapOn)return;try{if(P.Haptics)P.Haptics.impact({style:s||'LIGHT'});else if(navigator.vibrate)navigator.vibrate(s==='MEDIUM'?14:8)}catch(e){}};
+const hapOk=()=>{if(!hapOn)return;try{if(P.Haptics)P.Haptics.notification({type:'SUCCESS'});else if(navigator.vibrate)navigator.vibrate([10,40,10])}catch(e){}};
+try{if(P.StatusBar)P.StatusBar.setOverlaysWebView({overlay:true})}catch(e){}
+try{if(P.SplashScreen)setTimeout(()=>P.SplashScreen.hide({fadeOutDuration:250}),200)}catch(e){}
+const I={
+ chev:'<svg class="chev" width="9" height="14" viewBox="0 0 9 14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m1.5 1.5 6 5.5-6 5.5"/></svg>',
+ back:'<svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2 2 10l8 8"/></svg>',
+ x:'<svg width="12" height="12" viewBox="0 0 12 12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M1 1l10 10M11 1 1 11"/></svg>',
+ plus:'<svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M11 3v16M3 11h16"/></svg>',
+ trash:'<svg width="16" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
+ search:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'};
+/* storage */
+function store(key,def){let S;try{S=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}if(!S)S=typeof def==='function'?def():def;return{S,save:()=>{try{localStorage.setItem(key,JSON.stringify(S))}catch(e){}}}}
+/* chrome */
+function init(){
+  const app=$('app');
+  app.insertAdjacentHTML('beforeend','<section id="k-page" aria-label="Detail"></section><div id="k-dim"></div><div id="k-sheet" role="dialog" aria-modal="true"><div id="k-grab"><i></i></div><div id="k-sb"></div></div><div id="k-toast" role="status"></div>');
+  document.querySelectorAll('.scr').forEach(el=>el.addEventListener('scroll',()=>el.classList.toggle('sc',el.scrollTop>30),{passive:true}));
+  $('k-page').addEventListener('scroll',()=>$('k-page').classList.toggle('sc',$('k-page').scrollTop>30),{passive:true});
+  $('k-dim').onclick=()=>unsheet();
+  // sheet drag-down
+  {let sy=null,dy=0;const sh=$('k-sheet');
+   sh.addEventListener('pointerdown',e=>{if(e.target.closest('#k-grab,.shh')&&!e.target.closest('button,input,select,textarea')){sy=e.clientY;dy=0;sh.style.transition='none';sh.setPointerCapture(e.pointerId)}});
+   sh.addEventListener('pointermove',e=>{if(sy===null)return;dy=Math.max(0,e.clientY-sy);sh.style.transform=`translateY(${dy}px)`});
+   const end=()=>{if(sy===null)return;sh.style.transition='';sh.style.transform='';if(dy>110)unsheet();sy=null};
+   sh.addEventListener('pointerup',end);sh.addEventListener('pointercancel',end)}
+  $('k-sb').addEventListener('click',e=>{if(e.target.closest('[data-close]'))unsheet()});
+  // swipe back
+  {let sx=null,dx=0;const p=$('k-page');
+   p.addEventListener('touchstart',e=>{const t=e.touches[0];if(t.clientX<28){sx=t.clientX;dx=0;p.style.transition='none'}},{passive:true});
+   p.addEventListener('touchmove',e=>{if(sx===null)return;dx=Math.max(0,e.touches[0].clientX-sx);p.style.transform=`translateX(${dx}px)`},{passive:true});
+   p.addEventListener('touchend',()=>{if(sx===null)return;p.style.transition='';p.style.transform='';if(dx>innerWidth*.3)pop();sx=null},{passive:true})}
+  $('k-page').addEventListener('click',e=>{if(e.target.closest('[data-back]'))pop()});
+  addEventListener('keydown',e=>{if(e.key==='Escape'){if(sheetOpen)unsheet();else if(pageOpen)pop()}});
+}
+/* tabs */
+let tab=null,onTab=null;
+function tabs(first,cb){onTab=cb;$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b)go(b.dataset.tab)});go(first,true)}
+function go(t,silent){
+  if(pageOpen)pop();
+  if(t===tab&&!silent){$(t).scrollTo({top:0,behavior:'smooth'});return}
+  tab=t;if(!silent)hap();
+  document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===t));
+  document.querySelectorAll('#tabs [data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
+  onTab&&onTab(t);
+}
+/* sheet */
+let sheetOpen=null,onClose=null;
+function sheet(html,kind,closeCb){$('k-sb').innerHTML=html;$('k-sb').scrollTop=0;$('k-sheet').classList.add('on');$('k-dim').classList.add('on');sheetOpen=kind||'sheet';onClose=closeCb||null;document.dispatchEvent(new Event('k:chrome'))}
+function resheet(html){const y=$('k-sb').scrollTop;$('k-sb').innerHTML=html;$('k-sb').scrollTop=y}
+function unsheet(){if(!sheetOpen)return;$('k-sheet').classList.remove('on');$('k-dim').classList.remove('on');sheetOpen=null;const c=onClose;onClose=null;c&&c();document.activeElement&&document.activeElement.blur&&document.activeElement.blur();document.dispatchEvent(new Event('k:chrome'))}
+const shh=(title,sub)=>`<div class="shh"><div><h2>${esc(title)}</h2>${sub?`<small>${esc(sub)}</small>`:''}</div><button class="x" data-close aria-label="Close">${I.x}</button></div>`;
+/* push page */
+let pageOpen=false;
+function push(title,html,right){const p=$('k-page');p.innerHTML=`<header class="nb"><span class="l"><button data-back aria-label="Back">${I.back}<span>Back</span></button></span><span class="t">${esc(title)}</span>${right?`<span class="r">${right}</span>`:''}</header>${html}`;p.scrollTop=0;p.classList.remove('sc');requestAnimationFrame(()=>p.classList.add('on'));pageOpen=true;hap();document.dispatchEvent(new Event('k:chrome'))}
+function repage(html){const p=$('k-page'),y=p.scrollTop,h=p.querySelector('.nb').outerHTML;p.innerHTML=h+html;p.scrollTop=y}
+function pop(){$('k-page').classList.remove('on');pageOpen=false;document.dispatchEvent(new Event('k:chrome'))}
+/* toast */
+function toast(t){const e=$('k-toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1900)}
+/* 3D hero */
+function three(host,build,opts){
+  opts=opts||{};
+  if(!window.THREE||!host){if(host&&opts.fallback)host.innerHTML=opts.fallback;return null}
+  const T=THREE,scene=new T.Scene(),cam=new T.PerspectiveCamera(opts.fov||32,1,.1,200);
+  const cp=opts.cam||[0,3.4,11];cam.position.set(cp[0],cp[1],cp[2]);cam.lookAt(...(opts.look||[0,.8,0]));
+  const ren=new T.WebGLRenderer({antialias:true,alpha:true});
+  ren.setPixelRatio(Math.min(devicePixelRatio,2));ren.shadowMap.enabled=true;ren.shadowMap.type=T.PCFSoftShadowMap;ren.outputEncoding=T.sRGBEncoding;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=1.1;
+  host.appendChild(ren.domElement);
+  scene.add(new T.HemisphereLight(0xffffff,0x445566,.9));
+  const sun=new T.DirectionalLight(0xffffff,1.4);sun.position.set(4,8,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+  const rim=new T.DirectionalLight(opts.rim||0xaaccff,.6);rim.position.set(-6,3,-4);scene.add(rim);
+  const group=new T.Group();scene.add(group);
+  const M=(c,r,x)=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:r==null?.5:r},x||{}));
+  const mesh=(g,m,p,parent)=>{const o=new T.Mesh(g,m);if(p)o.position.set(p[0],p[1],p[2]);o.castShadow=o.receiveShadow=true;(parent||group).add(o);return o};
+  const update=build({T,scene,cam,group,M,mesh})||(()=>{});
+  if(opts.shadow!==false){const s=new T.Mesh(new T.CircleGeometry(4.5,48),new T.ShadowMaterial({opacity:.18}));s.rotation.x=-Math.PI/2;s.position.y=opts.floor??-.05;s.receiveShadow=true;scene.add(s)}
+  let rotY=.4,vel=.004,drag=false,lx=0,moved=false;const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+  host.addEventListener('pointerdown',e=>{drag=true;moved=false;lx=e.clientX;host.setPointerCapture(e.pointerId)});
+  host.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-lx;if(Math.abs(dx)>2)moved=true;lx=e.clientX;rotY+=dx*.012;vel=dx*.0015});
+  host.addEventListener('pointerup',()=>{drag=false;if(!moved&&opts.onTap)opts.onTap()});
+  host.addEventListener('pointercancel',()=>{drag=false});
+  const size=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;ren.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()};
+  const ro=new ResizeObserver(size);ro.observe(host);size();
+  const t0=performance.now();let last=t0;
+  const loop=now=>{requestAnimationFrame(loop);if(document.hidden||host.offsetParent===null||pageOpen||(opts.pauseWhen&&opts.pauseWhen()))return;
+    const t=(now-t0)/1000,dt=Math.min(.05,(now-last)/1000);last=now;
+    if(!drag){vel+=((opts.spin??.004)-vel)*.02;if(!reduce)rotY+=vel}
+    group.rotation.y=rotY;update(reduce?0:t,dt);ren.render(scene,cam)};
+  requestAnimationFrame(loop);
+  return{T,scene,group,ren};
+}
+return{$,esc,hap,hapOk,setHaptics:v=>hapOn=v,native,I,store,init,tabs,go,get tab(){return tab},sheet,resheet,unsheet,get sheetOpen(){return sheetOpen},shh,push,repage,pop,get pageOpen(){return pageOpen},toast,three};
+})();
+</script>
+<script>
+{
+const{$,esc,I}=K;
+/* ---------- synthetic bundle ---------- */
+function synth(){
+  const pid='pat-1',E=[],add=r=>E.push({fullUrl:'urn:uuid:'+r.id,resource:r});
+  add({resourceType:'Patient',id:pid,name:[{given:['Avery','J'],family:'Morgan'}],gender:'female',birthDate:'1979-04-12',telecom:[{system:'phone',value:'555-0142'}],address:[{city:'Springfield',state:'IL'}],identifier:[{system:'urn:mrn',value:'MRN-00427'}]});
+  add({resourceType:'Practitioner',id:'prac-1',name:[{given:['Lee'],family:'Okafor',prefix:['Dr.']}]});
+  const conds=[['44054006','Type 2 diabetes mellitus','2019-06-02','active'],['38341003','Hypertension','2017-03-14','active'],['195662009','Acute viral pharyngitis','2024-01-20','resolved']];
+  conds.forEach((c,i)=>add({resourceType:'Condition',id:'cond-'+i,subject:{reference:'Patient/'+pid},code:{coding:[{system:'http://snomed.info/sct',code:c[0],display:c[1]}],text:c[1]},onsetDateTime:c[2],clinicalStatus:{coding:[{code:c[3]}]}}));
+  add({resourceType:'AllergyIntolerance',id:'alg-1',patient:{reference:'Patient/'+pid},code:{text:'Penicillin'},criticality:'high',reaction:[{manifestation:[{text:'Hives'}]}]});
+  [['Metformin 500 mg tablet','2019-06-02','Twice daily with meals'],['Lisinopril 10 mg tablet','2017-03-14','Once daily']].forEach((m,i)=>add({resourceType:'MedicationRequest',id:'med-'+i,status:'active',subject:{reference:'Patient/'+pid},medicationCodeableConcept:{text:m[0]},authoredOn:m[1],requester:{reference:'Practitioner/prac-1'},dosageInstruction:[{text:m[2]}]}));
+  const start=new Date('2024-01-08');
+  for(let i=0;i<10;i++){
+    const d=new Date(start);d.setDate(d.getDate()+i*38);const ds=d.toISOString().slice(0,10),eid='enc-'+i;
+    add({resourceType:'Encounter',id:eid,status:'finished',class:{code:i%4===2?'EMER':'AMB'},type:[{text:i%4===2?'Urgent care visit':'Primary care follow-up'}],subject:{reference:'Patient/'+pid},participant:[{individual:{reference:'Practitioner/prac-1'}}],period:{start:ds}});
+    const obs=(code,disp,val,unit,extra)=>add(Object.assign({resourceType:'Observation',id:'obs-'+code+'-'+i,status:'final',code:{coding:[{system:'http://loinc.org',code,display:disp}],text:disp},subject:{reference:'Patient/'+pid},encounter:{reference:'Encounter/'+eid},effectiveDateTime:ds,valueQuantity:{value:val,unit}},extra||{}));
+    obs('4548-4','Hemoglobin A1c',+(8.4-i*0.22+(i%3)*0.1).toFixed(1),'%');
+    obs('29463-7','Body weight',+(92-i*0.9+(i%2)*0.4).toFixed(1),'kg');
+    obs('8867-4','Heart rate',72+((i*7)%11)-4,'/min');
+    add({resourceType:'Observation',id:'bp-'+i,status:'final',code:{coding:[{system:'http://loinc.org',code:'85354-9',display:'Blood pressure'}],text:'Blood pressure'},subject:{reference:'Patient/'+pid},encounter:{reference:'Encounter/'+eid},effectiveDateTime:ds,component:[{code:{coding:[{code:'8480-6',display:'Systolic'}]},valueQuantity:{value:148-i*2+(i%3)*3,unit:'mmHg'}},{code:{coding:[{code:'8462-4',display:'Diastolic'}]},valueQuantity:{value:94-i+(i%2)*2,unit:'mmHg'}}]});
+  }
+  add({resourceType:'Immunization',id:'imm-1',status:'completed',patient:{reference:'Patient/'+pid},vaccineCode:{text:'Influenza, seasonal'},occurrenceDateTime:'2024-10-03'});
+  add({resourceType:'Observation',id:'obs-broken',status:'final',code:{text:'LDL cholesterol'},subject:{reference:'Patient/does-not-exist'},effectiveDateTime:'2024-05-01',valueQuantity:{value:131,unit:'mg/dL'}});
+  return{resourceType:'Bundle',type:'collection',entry:E};
+}
+
+
+const fmtD=d=>d?new Date(d).toLocaleDateString([],{year:'numeric',month:'short',day:'numeric'}):'—';
+const age=b=>{if(!b)return'';const d=new Date(b),n=new Date();let a=n.getFullYear()-d.getFullYear();if(n<new Date(n.getFullYear(),d.getMonth(),d.getDate()))a--;return a};
+const codeText=c=>c?(c.text||c.coding?.[0]?.display||c.coding?.[0]?.code||''):'';
+const nameOf=p=>{const n=p?.name?.[0];return n?[...(n.prefix||[]),...(n.given||[]),n.family].filter(Boolean).join(' '):'Unnamed'};
+const dateOf=r=>r.effectiveDateTime||r.effectivePeriod?.start||r.period?.start||r.onsetDateTime||r.recordedDate||r.authoredOn||r.occurrenceDateTime||r.issued||r.date||null;
+const COL={Encounter:'#0b7cff',Condition:'#ff3b30',Observation:'#00b39f',MedicationRequest:'#af52de',Immunization:'#ff9500',Procedure:'#ff2d55',AllergyIntolerance:'#ff3b30',DiagnosticReport:'#30b0c7'};
+let res=[],byKey={},tlF='',rq='',src=null;
+function load(b,silent){
+  if(typeof b==='string'){try{b=JSON.parse(b)}catch(e){K.toast('Not valid JSON');return false}}
+  if(!b||!b.resourceType){K.toast('No resourceType found');return false}
+  if(b.resourceType!=='Bundle')b={resourceType:'Bundle',entry:[{resource:b}]};
+  src=b;res=(b.entry||[]).map(e=>e.resource).filter(Boolean);byKey={};
+  (b.entry||[]).forEach(e=>{const r=e.resource;if(!r)return;if(r.id)byKey[r.resourceType+'/'+r.id]=r;if(e.fullUrl)byKey[e.fullUrl]=r});
+  try{localStorage.setItem('fhir-lens-ios',JSON.stringify(b))}catch(e){}
+  renderAll();if(!silent)K.hapOk();return true;
+}
+function issues(){const out=[],walk=(o,r)=>{if(!o||typeof o!=='object')return;if(Array.isArray(o)){o.forEach(x=>walk(x,r));return}for(const k in o){if(k==='reference'&&typeof o[k]==='string'&&!o[k].startsWith('#')&&!byKey[o[k]])out.push(['Error',`${r.resourceType}/${r.id||'?'} points to ${o[k]}, which isn’t in this bundle`]);else walk(o[k],r)}};
+  res.forEach(r=>{if(!r.id)out.push(['Warning',`${r.resourceType} has no id`]);if(r.resourceType==='Observation'&&!dateOf(r))out.push(['Warning',`Observation/${r.id} has no date`]);walk(r,r)});return out}
+function series(){const m={};res.filter(r=>r.resourceType==='Observation').forEach(o=>{const d=dateOf(o);if(!d)return;
+  if(o.valueQuantity&&typeof o.valueQuantity.value==='number'){const k=codeText(o.code);(m[k]=m[k]||{unit:o.valueQuantity.unit,pts:[]}).pts.push([d,o.valueQuantity.value])}
+  (o.component||[]).forEach(c=>{if(c.valueQuantity){const k=codeText(o.code)+' · '+codeText(c.code);(m[k]=m[k]||{unit:c.valueQuantity.unit,pts:[]}).pts.push([d,c.valueQuantity.value])}})});
+  Object.values(m).forEach(s=>s.pts.sort((a,b)=>a[0]<b[0]?-1:1));return m}
+function evLabel(r){switch(r.resourceType){
+  case'Encounter':return[r.type?.[0]?.text||'Encounter',r.class?.code==='EMER'?'Emergency':'Ambulatory'];
+  case'Condition':return['Diagnosed: '+codeText(r.code),r.clinicalStatus?.coding?.[0]?.code||''];
+  case'Observation':{const v=r.valueQuantity?`${r.valueQuantity.value} ${r.valueQuantity.unit||''}`:(r.component||[]).map(c=>c.valueQuantity?.value).filter(x=>x!=null).join('/')+' '+(r.component?.[0]?.valueQuantity?.unit||'');return[codeText(r.code),v]}
+  case'MedicationRequest':return['Prescribed: '+codeText(r.medicationCodeableConcept),r.dosageInstruction?.[0]?.text||''];
+  case'Immunization':return['Vaccine: '+codeText(r.vaccineCode),r.status||''];
+  default:return[r.resourceType,codeText(r.code)]}}
+function chart(pts,H,dots){if(pts.length<2)return'';const W=300,vs=pts.map(p=>p[1]),mn=Math.min(...vs),mx=Math.max(...vs),rg=mx-mn||1;
+  const xy=pts.map((p,i)=>[i/(pts.length-1)*(W-10)+5,H-8-(p[1]-mn)/rg*(H-20)]),d=xy.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+  return`<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none"><path d="${d} L${W-5} ${H} L5 ${H}Z" fill="var(--brand)" opacity=".1"/><path d="${d}" fill="none" stroke="var(--brand)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>${dots?xy.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="var(--brand)"/>`).join(''):''}</svg>`}
+function tree(v,k){const key=k!=null?`<span class="k">${esc(k)}</span>: `:'';
+  if(v===null)return`<div>${key}null</div>`;
+  if(Array.isArray(v))return`<details open><summary>${key}[${v.length}]</summary>${v.map((x,i)=>tree(x,i)).join('')}</details>`;
+  if(typeof v==='object')return`<details ${k==null||Object.keys(v).length<6?'open':''}><summary>${key}{${Object.keys(v).length}}</summary>${Object.entries(v).map(([a,b])=>tree(b,a)).join('')}</details>`;
+  if(typeof v==='string')return k==='reference'?`<div>${key}<span class="ref" data-ref="${esc(v)}">"${esc(v)}"</span></div>`:`<div>${key}<span class="s">"${esc(v)}"</span></div>`;
+  return`<div>${key}<span class="n">${esc(v)}</span></div>`}
+const empty=t=>`<div class="empty"><b>No bundle loaded</b>${t||'Load the synthetic patient or paste your own FHIR JSON.'}<br><br><button class="btn pri" data-load>Load a bundle</button></div>`;
+
+function renderPatient(){
+  const pt=res.find(r=>r.resourceType==='Patient');
+  if(!src){$('pBody').innerHTML=empty();$('hGo').textContent='Load sample';return}
+  $('hSmall').textContent=pt?`${pt.gender||''}${pt.birthDate?' · '+age(pt.birthDate)+' years':''}`:'Bundle loaded';$('hTitle').textContent=pt?nameOf(pt):'No patient';$('hGo').textContent='View timeline';
+  const conds=res.filter(r=>r.resourceType==='Condition'),meds=res.filter(r=>r.resourceType==='MedicationRequest'),alg=res.filter(r=>r.resourceType==='AllergyIntolerance'),ser=series();
+  const enc=res.filter(r=>r.resourceType==='Encounter').sort((a,b)=>dateOf(a)<dateOf(b)?1:-1);
+  $('pBody').innerHTML=`<div class="stat3"><div><b>${enc.length}</b><span>visits</span></div><div><b>${res.filter(r=>r.resourceType==='Observation').length}</b><span>results</span></div><div><b>${conds.filter(c=>c.clinicalStatus?.coding?.[0]?.code==='active').length}</b><span>active problems</span></div></div>
+  ${pt?`<p class="gl">Details</p><div class="grp"><div class="row"><span class="tx"><b>Born</b></span><span class="vv">${fmtD(pt.birthDate)}</span></div><div class="row"><span class="tx"><b>MRN</b></span><span class="vv">${esc(pt.identifier?.[0]?.value||'—')}</span></div><div class="row"><span class="tx"><b>Phone</b></span><span class="vv">${esc(pt.telecom?.[0]?.value||'—')}</span></div><div class="row"><span class="tx"><b>Last visit</b></span><span class="vv">${enc[0]?fmtD(dateOf(enc[0])):'—'}</span></div></div>`:''}
+  <p class="gl">Allergies</p><div class="grp"><div class="tagr">${alg.length?alg.map(a=>`<span class="tg r">${esc(codeText(a.code))}${a.criticality==='high'?' · high risk':''}</span>`).join(''):'<span class="tg g">None recorded</span>'}</div></div>
+  <p class="gl">Problems</p><div class="grp">${conds.map(c=>{const s=c.clinicalStatus?.coding?.[0]?.code;return`<div class="row"><span class="dotc" style="background:${s==='active'?'#ff9500':'var(--green)'}"></span><span class="tx"><b>${esc(codeText(c.code))}</b><small>Since ${fmtD(c.onsetDateTime)}</small></span><span class="vv">${esc(s||'')}</span></div>`}).join('')||'<div class="row"><span class="tx"><small>None</small></span></div>'}</div>
+  <p class="gl">Medications</p><div class="grp">${meds.map(m=>`<div class="row"><span class="ic" style="background:#af52de"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><rect x="3" y="8" width="18" height="8" rx="4" transform="rotate(-35 12 12)"/></svg></span><span class="tx"><b>${esc(codeText(m.medicationCodeableConcept))}</b><small>${esc(m.dosageInstruction?.[0]?.text||'')}</small></span></div>`).join('')||'<div class="row"><span class="tx"><small>None</small></span></div>'}</div>
+  <p class="gl">Latest results</p><div class="grp">${Object.entries(ser).slice(0,5).map(([k,s])=>`<button class="row" data-ser="${esc(k)}"><span class="tx"><b>${esc(k)}</b><small>${fmtD(s.pts.at(-1)[0])}</small></span><span class="vv">${s.pts.at(-1)[1]} ${esc(s.unit||'')}</span>${I.chev}</button>`).join('')}</div>
+  <p class="foot">${src&&res.find(r=>r.id==='pat-1')?'Synthetic patient. Not real health data.':''}</p>`;
+}
+function renderTimeline(){
+  if(!src){$('tlBody').innerHTML=empty();$('tlChips').innerHTML='';return}
+  const evs=res.filter(r=>r.resourceType!=='Patient'&&r.resourceType!=='Practitioner'&&dateOf(r)).sort((a,b)=>dateOf(a)<dateOf(b)?1:-1);
+  $('tlChips').innerHTML=['',...new Set(evs.map(e=>e.resourceType))].map(t=>`<button data-tlf="${t}" class="${t===tlF?'on':''}">${t||'All'}</button>`).join('');
+  const by={};evs.filter(e=>!tlF||e.resourceType===tlF).forEach(e=>(by[dateOf(e).slice(0,4)]=by[dateOf(e).slice(0,4)]||[]).push(e));
+  $('tlBody').innerHTML=Object.entries(by).sort((a,b)=>b[0]-a[0]).map(([y,list])=>`<p class="yr">${y}</p><div class="grp">${list.map(e=>{const[a,b]=evLabel(e);return`<button class="row" data-key="${esc(e.resourceType+'/'+e.id)}"><span class="dotc" style="background:${COL[e.resourceType]||'#8e8e93'}"></span><span class="tx"><b>${esc(a)}</b><small>${fmtD(dateOf(e))}${b?' · '+esc(b):''}</small></span>${I.chev}</button>`}).join('')}</div>`).join('');
+}
+function renderTrends(){
+  if(!src){$('trBody').innerHTML=empty();return}
+  const ser=series(),ks=Object.keys(ser).filter(k=>ser[k].pts.length>1);
+  $('trBody').innerHTML=ks.length?`<div class="tgrid">${ks.map(k=>{const s=ser[k],l=s.pts.at(-1)[1],d=l-s.pts[0][1];return`<button class="tc press" data-ser="${esc(k)}"><div class="top"><small>${esc(k)}</small></div><b>${l}</b> <small>${esc(s.unit||'')}</small><div class="trend" style="color:${d<0?'var(--green)':'#ff9500'}">${d>0?'▲':'▼'} ${Math.abs(d).toFixed(1)} since ${new Date(s.pts[0][0]).toLocaleDateString([],{month:'short',year:'2-digit'})}</div>${chart(s.pts,56)}</button>`}).join('')}</div>`:'<div class="empty"><b>No trends yet</b>Trends appear when a result is measured more than once.</div>';
+}
+function renderBundle(){
+  if(!src){$('bBody').innerHTML=empty();return}
+  const q=rq.toLowerCase(),iss=issues(),counts={};res.forEach(r=>counts[r.resourceType]=(counts[r.resourceType]||0)+1);
+  $('issDot').classList.toggle('on',iss.length>0);
+  if(q){const rows=res.filter(r=>JSON.stringify(r).toLowerCase().includes(q));$('bBody').innerHTML=`<p class="gl">${rows.length} matches</p><div class="grp">${rows.map(r=>`<button class="row" data-key="${esc(r.resourceType+'/'+r.id)}"><span class="tx"><b>${esc(r.resourceType)}/${esc(r.id||'')}</b><small>${esc(evLabel(r).join(' · '))}</small></span>${I.chev}</button>`).join('')}</div>`;return}
+  $('bBody').innerHTML=`<p class="gl">Validation</p><div class="grp">${iss.length?iss.map(([l,m])=>`<div class="row"><span class="tg ${l==='Error'?'r':'w'}">${l}</span><span class="tx"><small style="color:var(--ink)">${esc(m)}</small></span></div>`).join(''):'<div class="row"><span class="tg g">Passed</span><span class="tx"><small>Every reference resolves.</small></span></div>'}</div>
+  <p class="gl">Resources</p><div class="grp">${Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<button class="row" data-type="${esc(k)}"><span class="dotc" style="background:${COL[k]||'#8e8e93'}"></span><span class="tx"><b>${esc(k)}</b></span><span class="vv">${n}</span>${I.chev}</button>`).join('')}</div>
+  <div class="grp" style="margin-top:20px"><button class="row act" data-load>Load another bundle</button></div>`;
+}
+function renderAll(){renderPatient();renderTimeline();renderTrends();renderBundle()}
+function openRes(r){if(!r){K.toast('Not in this bundle');return}const[a,b]=evLabel(r);K.push(r.resourceType,`<h1 class="lt">${esc(a)}</h1><p class="sub">${esc(r.resourceType)}/${esc(r.id||'')}${dateOf(r)?' · '+fmtD(dateOf(r)):''}</p><div class="tree">${tree(r)}</div><button class="big sec" data-copyjson>Copy JSON</button>`);K.$('k-page')._res=r}
+function openSeries(k){const s=series()[k];if(!s)return;K.push(k,`<h1 class="lt">${esc(k)}</h1><p class="sub">${s.pts.length} readings · ${esc(s.unit||'')}</p><div class="big-chart">${chart(s.pts,200,true)}</div><p class="gl">Readings</p><div class="grp">${[...s.pts].reverse().map(p=>`<div class="row"><span class="tx"><b>${fmtD(p[0])}</b></span><span class="vv">${p[1]} ${esc(s.unit||'')}</span></div>`).join('')}</div>`)}
+function loadSheet(){K.sheet(K.shh('Load a FHIR bundle','Everything stays on this device')+`<div class="grp"><button class="row" id="lSample"><span class="ic" style="background:var(--brand2)">${'<svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="8" r="4.5"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6z"/></svg>'}</span><span class="tx"><b>Synthetic patient</b><small>A made-up record to explore</small></span></button><label class="row"><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="#fff"><path d="M6 2h8l6 6v14H6z"/></svg></span><span class="tx"><b>Open a .json file</b><small>From Files or iCloud Drive</small></span><input type="file" id="lFile" accept=".json,application/json" hidden></label></div><p class="gl">Or paste JSON</p><textarea class="fld" id="lPaste" placeholder='{"resourceType":"Bundle", …}' aria-label="Paste FHIR JSON"></textarea><button class="big" id="lGo">Analyze</button>`,'load');
+  $('lSample').onclick=()=>{load(synth());K.unsheet();K.toast('Synthetic patient loaded')};
+  $('lFile').onchange=e=>{const f=e.target.files[0];if(f)f.text().then(t=>{if(load(t))K.unsheet()})};
+  $('lGo').onclick=()=>{if(load($('lPaste').value))K.unsheet()}}
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.closest('[data-load]')||t.id==='loadBtn'){loadSheet();return}
+  const s=t.closest('[data-ser]');if(s){openSeries(s.dataset.ser);return}
+  const k=t.closest('[data-key]');if(k){openRes(byKey[k.dataset.key]);return}
+  const rf=t.closest('[data-ref]');if(rf){openRes(byKey[rf.dataset.ref]);return}
+  const ty=t.closest('[data-type]');if(ty){const list=res.filter(r=>r.resourceType===ty.dataset.type);K.push(ty.dataset.type,`<h1 class="lt">${esc(ty.dataset.type)}</h1><div class="grp">${list.map(r=>`<button class="row" data-key="${esc(r.resourceType+'/'+r.id)}"><span class="tx"><b>${esc(evLabel(r)[0])}</b><small>${esc(r.id||'')}${dateOf(r)?' · '+fmtD(dateOf(r)):''}</small></span>${I.chev}</button>`).join('')}</div>`);return}
+  const f=t.closest('[data-tlf]');if(f){tlF=f.dataset.tlf;K.hap();renderTimeline();return}
+  if(t.closest('[data-copyjson]')){navigator.clipboard?.writeText(JSON.stringify($('k-page')._res,null,2)).then(()=>K.toast('JSON copied'),()=>K.toast('Copy blocked'))}
+});
+$('hGo').onclick=e=>{e.stopPropagation();if(src)K.go('timeline');else{load(synth());K.toast('Synthetic patient loaded')}};
+$('rq').oninput=e=>{rq=e.target.value;renderBundle()};
+document.querySelector('#bundle .srch label').insertAdjacentHTML('afterbegin',I.search);
+$('mdBtn').onclick=()=>{if(!src){K.toast('Load a bundle first');return}const pt=res.find(r=>r.resourceType==='Patient'),ser=series();
+  const md=[`# ${pt?nameOf(pt):'Patient'}`,'','## Problems',...res.filter(r=>r.resourceType==='Condition').map(c=>`- ${codeText(c.code)} (${c.clinicalStatus?.coding?.[0]?.code||'?'})`),'','## Medications',...res.filter(r=>r.resourceType==='MedicationRequest').map(m=>`- ${codeText(m.medicationCodeableConcept)}: ${m.dosageInstruction?.[0]?.text||''}`),'','## Latest results',...Object.entries(ser).map(([k,s])=>`- ${k}: ${s.pts.at(-1)[1]} ${s.unit||''} (${s.pts.at(-1)[0]})`)].join('\n');
+  navigator.clipboard?.writeText(md).then(()=>K.toast('Summary copied as Markdown'),()=>K.toast('Copy blocked'))};
+K.init();K.tabs('patient');
+let saved=null;try{saved=JSON.parse(localStorage.getItem('fhir-lens-ios')||'null')}catch(e){}
+load(saved||synth(),true);
+
+/* ---------- 3D DNA helix ---------- */
+K.three($('g3'),({T,group,M,mesh})=>{
+  const n=26,a=M(0x7cc4ff,.25,{emissive:0x1a4a88}),b=M(0x5cf2d6,.25,{emissive:0x0d5c52}),rung=M(0xffffff,.4,{transparent:true,opacity:.8});
+  const helix=new T.Group();group.add(helix);
+  for(let i=0;i<n;i++){const y=i*.2,ang=i*.42,x=Math.cos(ang)*1.1,z=Math.sin(ang)*1.1;
+    mesh(new T.SphereGeometry(.17,20,16),a,[x,y,z],helix);mesh(new T.SphereGeometry(.17,20,16),b,[-x,y,-z],helix);
+    if(i%2===0){const r=mesh(new T.CylinderGeometry(.04,.04,2.2,8),rung,[0,y,0],helix);r.rotation.z=Math.PI/2;r.rotation.y=-ang}}
+  helix.position.y=-.2;helix.rotation.z=.18;
+  const pts=[...Array(30)].map(()=>{const s=new T.Mesh(new T.SphereGeometry(.04,8,6),new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.7}));s.userData={a:Math.random()*6.28,r:1.8+Math.random()*1.4,y:Math.random()*5,s:.2+Math.random()*.4};group.add(s);return s});
+  return t=>{helix.rotation.y=t*.4;pts.forEach(p=>{const u=p.userData,ang=u.a+t*u.s;p.position.set(Math.cos(ang)*u.r,(u.y+t*.2)%5,Math.sin(ang)*u.r)})};
+},{cam:[0,3,12],look:[0,2.4,0],shadow:false,spin:.002,onTap:()=>K.go('trends')});
+}
+</script>
+</body>
+</html>
